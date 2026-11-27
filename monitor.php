@@ -1,11 +1,10 @@
-
 <?php
-
 $token = getenv('TELEGRAM_BOT_TOKEN');
 $chatId = getenv('TELEGRAM_CHAT_ID');
+$serp = getenv('SERPAPI_KEY');
 
-if (!$token || !$chatId) {
-    exit("Configure TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID.\n");
+if (!$token || !$chatId || !$serp) {
+    exit("Faltam segredos.\n");
 }
 
 $file = __DIR__ . '/sent_ids.json';
@@ -14,98 +13,73 @@ $sent = file_exists($file)
     : [];
 
 $products = [
-    [
-        'name' => 'Fita LED RGB 5050',
-        'query' => 'fita led rgb 5050 kit 5m',
-        'max' => 30
-    ],
-    [
-        'name' => 'Prateleira preta 120 cm',
-        'query' => 'prateleira preta 120 cm',
-        'max' => 50
-    ]
+    ['name' => 'Fita LED RGB 5050', 'query' => 'fita led rgb 5050 kit 5m controle', 'max' => 30],
+    ['name' => 'Prateleira preta 120 cm', 'query' => 'prateleira preta 120 cm', 'max' => 50],
 ];
 
 foreach ($products as $product) {
-    $url = 'https://api.mercadolibre.com/sites/MLB/search?q='
-        . urlencode($product['query'])
-        . '&sort=price_asc&limit=50';
-
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 20,
-        CURLOPT_USERAGENT => 'CacadorDeOfertas/1.0'
+    $url = 'https://serpapi.com/search.json?' . http_build_query([
+        'engine' => 'google_shopping',
+        'q' => $product['query'],
+        'gl' => 'br',
+        'hl' => 'pt-br',
+        'google_domain' => 'google.com.br',
+        'api_key' => $serp,
     ]);
 
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30]);
     $response = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-echo "{$product['name']}: HTTP $code\n";
     curl_close($ch);
 
-    if (!$response) continue;
+    $data = json_decode($response ?: '', true) ?? [];
+    $results = $data['shopping_results'] ?? [];
+    echo "{$product['name']}: HTTP $code, " . count($results) . " resultados\n";
+    if (isset($data['error'])) echo "Erro: {$data['error']}\n";
 
-    $data = json_decode($response, true);
-
-    foreach (($data['results'] ?? []) as $item) {
-        $id = $item['id'] ?? '';
+    foreach ($results as $item) {
         $title = $item['title'] ?? '';
-        $price = (float)($item['price'] ?? 0);
-        $link = $item['permalink'] ?? '';
-        $free = $item['shipping']['free_shipping'] ?? false;
+        $price = (float)($item['extracted_price'] ?? 0);
+        $link = $item['link'] ?? $item['product_link'] ?? '';
+        $store = $item['source'] ?? 'loja não informada';
+        $id = md5($store . $title . $price);
 
-        if (!$id || isset($sent[$id]) || !$link || !$free) continue;
+        if (!$link || isset($sent[$id])) continue;
         if ($price <= 0 || $price > $product['max']) continue;
 
-        $normalized = mb_strtolower($title);
-
+        $n = mb_strtolower($title);
         if ($product['name'] === 'Fita LED RGB 5050') {
-            if (
-                !str_contains($normalized, 'rgb') ||
-                !str_contains($normalized, '5050')
-            ) continue;
+            if (!str_contains($n, 'rgb') || !str_contains($n, '5050')) continue;
         } else {
-            if (
-                !str_contains($normalized, '120') ||
-                !str_contains($normalized, 'pret')
-            ) continue;
+            if (!str_contains($n, '120') || !str_contains($n, 'pret')) continue;
         }
 
-        $message = "🔥 <b>OFERTA ENCONTRADA!</b>\n\n";
-        $message .= "<b>{$product['name']}</b>\n";
-        $message .= htmlspecialchars($title) . "\n";
-        $message .= "💰 <b>R$ " . number_format($price, 2, ',', '.') . "</b>\n";
-        $message .= "🚚 Frete grátis indicado pelo anúncio\n";
-        $message .= "📍 Confira a entrega para o CEP 42850-000\n\n";
-        $message .= "<a href=\"{$link}\">VER OFERTA</a>\n\n";
-        $message .= "Confira os detalhes antes de comprar.";
+        $msg = "🔥 <b>OFERTA ENCONTRADA!</b>\n\n";
+        $msg .= "<b>{$product['name']}</b>\n" . htmlspecialchars($title) . "\n";
+        $msg .= "💰 <b>R$ " . number_format($price, 2, ',', '.') . "</b>\n";
+        $msg .= "🏪 " . htmlspecialchars($store) . "\n";
+        $msg .= "📍 Confira frete e entrega para o CEP 42850-000\n\n";
+        $msg .= "<a href=\"" . htmlspecialchars($link) . "\">VER OFERTA</a>\n\n";
+        $msg .= "Confira os detalhes antes de comprar.";
 
-        $api = "https://api.telegram.org/bot{$token}/sendMessage";
-
-        $ch = curl_init($api);
+        $ch = curl_init("https://api.telegram.org/bot{$token}/sendMessage");
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => [
                 'chat_id' => $chatId,
-                'text' => $message,
+                'text' => $msg,
                 'parse_mode' => 'HTML',
-                'disable_web_page_preview' => false
             ],
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 20
+            CURLOPT_TIMEOUT => 20,
         ]);
-
-        $result = curl_exec($ch);
+        $result = json_decode(curl_exec($ch), true);
         curl_close($ch);
 
-        $resultData = json_decode($result, true);
-
-        if ($resultData['ok'] ?? false) {
+        if ($result['ok'] ?? false) {
             $sent[$id] = true;
-            file_put_contents(
-                $file,
-                json_encode($sent, JSON_PRETTY_PRINT)
-            );
+            file_put_contents($file, json_encode($sent, JSON_PRETTY_PRINT));
         }
     }
 }
