@@ -52,11 +52,15 @@ foreach ($products as $product) {
         if (!$link || isset($sent[$id])) continue;
         if ($price <= 0 || $price > $product['max']) continue;
 
+        echo "- {$title} | R$ {$price}\n";
+
         $n = mb_strtolower($title);
         if ($product['name'] === 'Fita LED RGB 5050') {
             if (!str_contains($n, 'led')) continue;
         } else {
-            if (!str_contains($n, '120') || !str_contains($n, 'pret')) continue;
+            $cor = preg_match('/pret[oa]|black/', $n);
+            $tam = preg_match('/120|1[,.]2/', $n);
+            if (!$cor || !$tam) continue;
         }
 
         $msg = "🔥 <b>OFERTA ENCONTRADA!</b>\n\n";
