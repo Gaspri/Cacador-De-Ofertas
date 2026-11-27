@@ -37,6 +37,9 @@ foreach ($products as $product) {
     $results = $data['shopping_results'] ?? [];
     echo "{$product['name']}: HTTP $code, " . count($results) . " resultados\n";
     if (isset($data['error'])) echo "Erro: {$data['error']}\n";
+    $prices = array_map(fn($i) => (float)($i['extracted_price'] ?? 0), $results);
+sort($prices);
+echo "Menores preços: " . implode(', ', array_slice($prices, 0, 5)) . "\n";
 
     foreach ($results as $item) {
         $title = $item['title'] ?? '';
