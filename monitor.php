@@ -39,6 +39,8 @@ foreach ($products as $product) {
     ]);
 
     $response = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+echo "{$product['name']}: HTTP $code\n";
     curl_close($ch);
 
     if (!$response) continue;
