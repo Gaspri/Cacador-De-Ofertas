@@ -55,18 +55,24 @@ foreach ($products as $product) {
         echo "- {$title} | R$ {$price}\n";
 
         $n = mb_strtolower($title);
+        $aviso = '';
         if ($product['name'] === 'Fita LED RGB 5050') {
             if (!str_contains($n, 'led')) continue;
         } else {
-            $cor = preg_match('/pret[oa]|black/', $n);
-            $tam = preg_match('/120|1[,.]2/', $n);
-            if (!$cor || !$tam) continue;
+            if (!str_contains($n, 'prateleira')) continue;
+            if (!preg_match('/pret[oa]|black/', $n)) continue;
+            if (preg_match('/120|1[,.]2/', $n)) {
+                $aviso = "📏 Tamanho 120 cm aparece no título\n";
+            } else {
+                $aviso = "⚠️ O tamanho NÃO aparece no título. Confirme se é 120 cm no anúncio\n";
+            }
         }
 
         $msg = "🔥 <b>OFERTA ENCONTRADA!</b>\n\n";
         $msg .= "<b>{$product['name']}</b>\n" . htmlspecialchars($title) . "\n";
         $msg .= "💰 <b>R$ " . number_format($price, 2, ',', '.') . "</b>\n";
         $msg .= "🏪 " . htmlspecialchars($store) . "\n";
+        $msg .= $aviso;
         $msg .= "📍 Confira frete e entrega para o CEP 42850-000\n\n";
         $msg .= "<a href=\"" . htmlspecialchars($link) . "\">VER OFERTA</a>\n\n";
         $msg .= "Confira os detalhes antes de comprar.";
