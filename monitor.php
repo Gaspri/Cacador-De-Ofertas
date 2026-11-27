@@ -14,7 +14,7 @@ $sent = file_exists($file)
 
 $products = [
     ['name' => 'Fita LED RGB 5050', 'query' => 'fita led rgb 5050 kit 5m controle', 'max' => 30],
-    ['name' => 'Prateleira preta 120 cm', 'query' => 'prateleira preta 120 cm', 'max' => 50],
+    ['name' => 'Prateleira preta 120 cm', 'query' => 'prateleira preta 120 cm', 'max' => 55],
 ];
 
 foreach ($products as $product) {
@@ -37,9 +37,10 @@ foreach ($products as $product) {
     $results = $data['shopping_results'] ?? [];
     echo "{$product['name']}: HTTP $code, " . count($results) . " resultados\n";
     if (isset($data['error'])) echo "Erro: {$data['error']}\n";
+
     $prices = array_map(fn($i) => (float)($i['extracted_price'] ?? 0), $results);
-sort($prices);
-echo "Menores preços: " . implode(', ', array_slice($prices, 0, 5)) . "\n";
+    sort($prices);
+    echo "Menores preços: " . implode(', ', array_slice($prices, 0, 5)) . "\n";
 
     foreach ($results as $item) {
         $title = $item['title'] ?? '';
@@ -53,7 +54,7 @@ echo "Menores preços: " . implode(', ', array_slice($prices, 0, 5)) . "\n";
 
         $n = mb_strtolower($title);
         if ($product['name'] === 'Fita LED RGB 5050') {
-            if (!str_contains($n, 'rgb') || !str_contains($n, '5050')) continue;
+            if (!str_contains($n, 'led')) continue;
         } else {
             if (!str_contains($n, '120') || !str_contains($n, 'pret')) continue;
         }
